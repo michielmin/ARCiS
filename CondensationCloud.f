@@ -285,18 +285,16 @@ c fractal dimension created by coagulating collisions
 		P_CO=1d0
 		call call_chemistry(T_CO,P_CO,mixrat_r(1,1:nmol),molname(1:nmol),nmol,ini,.false.,cloudspecies,
      &				XeqCloud(1,1:nclouds),nclouds,nabla_ad(1),MMW(1),didcondens(1),includemol,.false.,useEOS,x_el(1))
-		tot=0d0 ! total O abun
-		tot1=0d0 ! total C abun
-		COabun=Oatoms(5)*mixrat_r(1,5) ! O in CO
-		CO2abun=Oatoms(2)*mixrat_r(1,2) ! O in CO2
-		CH4abun=Catoms(6)*mixrat_r(1,6) ! C in CH4
+		tot=0d0 ! total O abun in gas molecules
+		tot1=0d0 ! total C abun in gas molecules
 		do i=1,nmol
 			tot=tot+Oatoms(i)*mixrat_r(1,i)
 			tot1=tot1+Catoms(i)*mixrat_r(1,i)
 		enddo
-		COabun=min(molfracs_atoms(5)*COabun/tot,molfracs_atoms(3)*(1d0-CH4abun/tot1))
-		CO2abun=min(0.5d0*molfracs_atoms(5)*CO2abun/tot,molfracs_atoms(3)*(1d0-CH4abun/tot1))
-		CH4abun=molfracs_atoms(3)*CH4abun/tot1
+		scale=min(molfracs_atoms(5)/tot,molfracs_atoms(3)/tot1)
+		COabun=scale*mixrat_r(1,5)
+		CO2abun=scale*mixrat_r(1,2)
+		CH4abun=scale*mixrat_r(1,6)
 	else
 		COabun=min(molfracs_atoms(3),molfracs_atoms(5))
 		CO2abun=0d0
@@ -970,6 +968,8 @@ c				Nf_nuc(i)=1d0
 
 	if(dochemistry) then
 		mutot=COabun*(mass_atoms(3)+mass_atoms(5))
+     &		+CO2abun*(mass_atoms(3)+2d0*mass_atoms(5))
+     &		+CH4abun*(mass_atoms(3)+4d0*mass_atoms(1))
 		xv_bot=1d200
 		do i=1,N_atoms
 			mutot=mutot+mass_atoms(i)*molfracs_atoms(i)
