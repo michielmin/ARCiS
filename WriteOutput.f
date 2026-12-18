@@ -8,9 +8,9 @@
 	real*8,allocatable :: theta(:)
 	real*8 Fp1,Fp2,ApAs,wr(nr)
 	logical,allocatable :: docloud0(:,:)
-	real*8,allocatable :: spec(:,:),specR(:),lamR(:),specRexp(:),specErr(:),Fstar_obs(:)
+	real*8,allocatable :: spec(:,:),specR(:),lamR(:),specRexp(:),specErr(:),Fstar_obs(:),scalestar(:)
 	real*8 x,specres_obs,expspecres_obs,gasdev,tot,Dmirror,f_phot,noisefloor,molweight(nmol),Tweight,Pweight
-	real*8 lam_out(nlam),spec_out(nlam),Ca,Cs,tau,tautot,F11(180),G,scalestar,zodi
+	real*8 lam_out(nlam),spec_out(nlam),Ca,Cs,tau,tautot,F11(180),G,zodi,thermal,Planck
 	integer nlam_out
 	integer ilam,j,nj,nlamR,i_instr,k,ir
 	character*1000 line,instr_add
@@ -296,7 +296,6 @@ c     &					4d0*pi*1d-34*(phase(1,0,i)+flux(0,i))*clight*distance**2/(lam(i)*lam
 	do i_instr=1,n_instr
 	
 	instr_add=instrument(i_instr)
-	scalestar=1d0
 	select case(instrument(i_instr))
 		case("ARIEL")
 			nlamR=52
@@ -304,6 +303,8 @@ c     &					4d0*pi*1d-34*(phase(1,0,i)+flux(0,i))*clight*distance**2/(lam(i)*lam
 			allocate(specR(nlamR))
 			allocate(specRexp(nlamR))
 			allocate(specErr(nlamR))
+			allocate(scalestar(nlamR))
+			scalestar=1d0
 			call ARIELspecres(lamR,specR,specRexp)
 			Dmirror=1d0
 			f_phot=1d0/1.3d0
@@ -314,6 +315,8 @@ c     &					4d0*pi*1d-34*(phase(1,0,i)+flux(0,i))*clight*distance**2/(lam(i)*lam
 			allocate(specR(nlamR))
 			allocate(specRexp(nlamR))
 			allocate(specErr(nlamR))
+			allocate(scalestar(nlamR))
+			scalestar=1d0
 			call JWSTspecres(lamR,specR,specRexp)
 			Dmirror=6.5d0
 			f_phot=0.25d0
@@ -324,6 +327,8 @@ c     &					4d0*pi*1d-34*(phase(1,0,i)+flux(0,i))*clight*distance**2/(lam(i)*lam
 			allocate(specR(nlamR))
 			allocate(specRexp(nlamR))
 			allocate(specErr(nlamR))
+			allocate(scalestar(nlamR))
+			scalestar=1d0
 			call MIRIspecres(lamR,specR,specRexp)
 			Dmirror=6.5d0
 			f_phot=0.25d0
@@ -334,6 +339,8 @@ c     &					4d0*pi*1d-34*(phase(1,0,i)+flux(0,i))*clight*distance**2/(lam(i)*lam
 			allocate(specR(nlamR))
 			allocate(specRexp(nlamR))
 			allocate(specErr(nlamR))
+			allocate(scalestar(nlamR))
+			scalestar=1d0
 			call NIRSPECspecres(lamR,specR,specRexp)
 			Dmirror=6.5d0
 			f_phot=0.25d0
@@ -344,6 +351,8 @@ c     &					4d0*pi*1d-34*(phase(1,0,i)+flux(0,i))*clight*distance**2/(lam(i)*lam
 			allocate(specR(nlamR))
 			allocate(specRexp(nlamR))
 			allocate(specErr(nlamR))
+			allocate(scalestar(nlamR))
+			scalestar=1d0
 			call WFC3specres(lamR,specR,specRexp)
 			Dmirror=2.4d0
 			f_phot=0.1d0
@@ -354,7 +363,7 @@ c     &					4d0*pi*1d-34*(phase(1,0,i)+flux(0,i))*clight*distance**2/(lam(i)*lam
 			specR(1)=7.0
 			i=1
 			do while(lamR(i).lt.1.85d-4)
-				if(lamR(i)*(1d0+0.5d0/specR(i)+0.5/7d0).lt.0.5d-4) then
+				if(lamR(i)*(1d0+0.5d0/specR(i)+0.5/7d0).lt.0.45d-4) then
 					specR=[specR,7d0]
 				else if(lamR(i)*(1d0+0.5d0/specR(i)+0.5/140d0).le.1.0d-4) then
 					specR=[specR,140d0]
@@ -367,11 +376,44 @@ c     &					4d0*pi*1d-34*(phase(1,0,i)+flux(0,i))*clight*distance**2/(lam(i)*lam
 			nlamR=i
 			allocate(specRexp(nlamR))
 			allocate(specErr(nlamR))
+			allocate(scalestar(nlamR))
 			specRexp=20d0
 			Dmirror=7d0
 			f_phot=0.2d0
 			noisefloor=1d-13
-			scalestar=1d-10
+			do i=1,nlamR
+				if(lamR(i).lt.1d-4) then
+					scalestar(i)=1d-10
+				else
+					scalestar(i)=1d-10
+				endif
+			enddo
+			instr_ntrans(i_instr)=instr_tint(i_instr)/(2d0*pi*sqrt(Dplanet**3/(Ggrav*Mstar))*Rstar/(pi*Dplanet)/3600d0)
+		case("HWOTRANS")
+			allocate(lamR(1),specR(1))
+			lamR(1)=0.25d-4
+			specR(1)=7.0
+			i=1
+			do while(lamR(i).lt.1.85d-4)
+				if(lamR(i)*(1d0+0.5d0/specR(i)+0.5/7d0).lt.0.45d-4) then
+					specR=[specR,7d0]
+				else if(lamR(i)*(1d0+0.5d0/specR(i)+0.5/140d0).le.1.0d-4) then
+					specR=[specR,140d0]
+				else
+					specR=[specR,70d0]
+				endif
+				lamR=[lamR,lamR(i)*(1d0+0.5d0/specR(i)+0.5/specR(i+1))]
+				i=i+1
+			enddo
+			nlamR=i
+			allocate(specRexp(nlamR))
+			allocate(specErr(nlamR))
+			allocate(scalestar(nlamR))
+			specRexp=20d0
+			Dmirror=7d0
+			f_phot=0.2d0
+			noisefloor=1d-13
+			scalestar=1d0
 			instr_ntrans(i_instr)=instr_tint(i_instr)/(2d0*pi*sqrt(Dplanet**3/(Ggrav*Mstar))*Rstar/(pi*Dplanet)/3600d0)
 		case("obs","OBS")
 			instr_add="obs" // trim(int2string(instr_nobs(i_instr),'(i0.3)'))
@@ -382,6 +424,8 @@ c     &					4d0*pi*1d-34*(phase(1,0,i)+flux(0,i))*clight*distance**2/(lam(i)*lam
 			allocate(specR(nlamR))
 			allocate(specRexp(nlamR))
 			allocate(specErr(nlamR))
+			allocate(scalestar(nlamR))
+			scalestar=1d0
 			lamR(1:nlamR)=ObsSpec(instr_nobs(i_instr))%lam(1:nlamR)
 			specRexp(1:nlamR)=ObsSpec(instr_nobs(i_instr))%Rexp(1:nlamR)
 			specR(1:nlamR)=ObsSpec(instr_nobs(i_instr))%R(1:nlamR)
@@ -395,6 +439,8 @@ c     &					4d0*pi*1d-34*(phase(1,0,i)+flux(0,i))*clight*distance**2/(lam(i)*lam
 			allocate(specR(nlamR))
 			allocate(specRexp(nlamR))
 			allocate(specErr(nlamR))
+			allocate(scalestar(nlamR))
+			scalestar=1d0
 			call ReadSimInstrument(instrument(i_instr),lamR,specR,specRexp,specErr,nlamR)
 	end select
 	instr_tint(i_instr)=(instr_ntrans(i_instr)*2d0*pi*sqrt(Dplanet**3/(Ggrav*Mstar))*Rstar/(pi*Dplanet))/3600d0
@@ -405,7 +451,7 @@ c     &					4d0*pi*1d-34*(phase(1,0,i)+flux(0,i))*clight*distance**2/(lam(i)*lam
 		if(computelam(i)) then
 			nlam_out=nlam_out+1
 			lam_out(nlam_out)=lam(i)
-			spec_out(nlam_out)=scalestar*Fstar(i)*1d23/distance**2+phase(1,0,i)+flux(0,i)
+			spec_out(nlam_out)=Fstar(i)*1d23/distance**2+phase(1,0,i)+flux(0,i)
 		endif
 	enddo
 	call regridspecres(lam_out,spec_out,nlam_out,
@@ -416,7 +462,7 @@ c     &					4d0*pi*1d-34*(phase(1,0,i)+flux(0,i))*clight*distance**2/(lam(i)*lam
 			tot=tot*(pi*(Dmirror/2d0)**2)
 			tot=tot*2d0*pi*sqrt(Dplanet**3/(Ggrav*Mstar))*Rstar/(pi*Dplanet)
 			tot=tot*instr_ntrans(i_instr)*f_phot/specR(i)
-			specErr(i)=scalestar/sqrt(tot)
+			specErr(i)=scalestar(i)/sqrt(tot)
 			if(specErr(i).lt.noisefloor) specErr(i)=noisefloor
 		enddo
 	endif
@@ -625,8 +671,10 @@ c according to Hu et al. 2021 the zodiacal dust in the HZ of a solar type star w
 c brightness of a planet assuming a 7m mirror and a distance of 6 parsec.
 c This equation just scales that
 		zodi=0.5d-10*(ExoZodi/3d0)*(lamR(i)/(micron*0.7))**2*(7.0/Dmirror)**2*(distance/(6d0*parsec))**2
-c	print*,lamR(i)/micron,tot*(scalestar+zodi+spec(1,i)),tot*spec(1,i)
-		specErr(i)=sqrt((scalestar+zodi+spec(1,i))/tot)
+c	print*,lamR(i)/micron,tot*(scalestar(i)+zodi+spec(1,i)),zodi
+		thermal=1e-2*(lamR(i)**2/(pi*Dmirror**2))*Planck(290d0,1d0/lamR(i))*distance**2/Fstar_obs(i)
+c	print*,lamR(i)/micron,thermal
+		specErr(i)=sqrt((scalestar(i)+zodi+thermal+spec(1,i))/tot)
 		if(specErr(i).lt.noisefloor) specErr(i)=noisefloor
 	enddo
 
@@ -674,6 +722,7 @@ c	print*,lamR(i)/micron,tot*(scalestar+zodi+spec(1,i)),tot*spec(1,i)
 	deallocate(specErr)
 	deallocate(spec)
 	deallocate(Fstar_obs)
+	deallocate(scalestar)
 
 	enddo
 
