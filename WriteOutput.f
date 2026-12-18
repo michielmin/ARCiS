@@ -671,8 +671,9 @@ c according to Hu et al. 2021 the zodiacal dust in the HZ of a solar type star w
 c brightness of a planet assuming a 7m mirror and a distance of 6 parsec.
 c This equation just scales that
 		zodi=0.5d-10*(ExoZodi/3d0)*(lamR(i)/(micron*0.7))**2*(7.0/Dmirror)**2*(distance/(6d0*parsec))**2
-c	print*,lamR(i)/micron,tot*(scalestar(i)+zodi+spec(1,i)),zodi
-		thermal=1e-2*(lamR(i)**2/(pi*Dmirror**2))*Planck(290d0,1d0/lamR(i))*distance**2/Fstar_obs(i)
+c thermal emission of the telescope (emissivity 0.1, T=290 K) in a single spatial mode: A*Omega=lambda^2,
+c so Omega=4 lambda^2/(pi D^2). Dmirror is in m, lamR in cm: convert Dmirror to cm.
+		thermal=1d-1*(4d0*lamR(i)**2/(pi*(1d2*Dmirror)**2))*Planck(290d0,1d0/lamR(i))*distance**2/Fstar_obs(i)
 c	print*,lamR(i)/micron,thermal
 		specErr(i)=sqrt((scalestar(i)+zodi+thermal+spec(1,i))/tot)
 		if(specErr(i).lt.noisefloor) specErr(i)=noisefloor
